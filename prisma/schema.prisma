@@ -1,0 +1,119 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// User model
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  name      String?
+  role      String   @default("developer") // field | developer
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  boards         Board[]
+  tasksAssigned  Task[]  @relation("Assignee")
+  tasksCreated  Task[]  @relation("Creator")
+  comments       Comment[]
+  activityLogs   ActivityLog[]
+  requirements   Requirement[]
+}
+
+// Board model
+model Board {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner       User         @relation(fields: [ownerId], references: [id])
+  tasks       Task[]
+  requirements Requirement[]
+}
+
+// Task model
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  status      String    @default("todo") // todo | in_progress | done
+  priority    String    @default("medium") // low | medium | high
+  dueDate     DateTime?
+  order       Int       @default(0)
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+  boardId     String
+  assigneeId  String?
+  creatorId   String
+
+  board       Board         @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  assignee    User?         @relation("Assignee", fields: [assigneeId], references: [id])
+  creator     User          @relation("Creator", fields: [creatorId], references: [id])
+  comments    Comment[]
+  activityLogs ActivityLog[]
+  requirement  Requirement?
+
+  @@index([boardId, status])
+}
+
+// Comment model
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  taskId    String
+  authorId  String
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
+
+  @@index([taskId])
+}
+
+// ActivityLog model
+model ActivityLog {
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  action    String   // create | status | priority | assignee | dueDate | complete | delete
+  detail    String
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([taskId])
+}
+
+// Requirement model
+model Requirement {
+  id           String   @id @default(cuid())
+  title        String
+  description  String
+  status       String   @default("unassigned") // unassigned | assigned | rejected
+  rejectReason String?
+  screenshot   String?
+  boardId      String?
+  taskId       String? @unique
+  creatorId    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  board      Board?     @relation(fields: [boardId], references: [id])
+  task       Task?      @relation(fields: [taskId], references: [id])
+  creator    User       @relation(fields: [creatorId], references: [id])
+
+  @@index([status])
+  @@index([boardId])
+}
